@@ -15,3 +15,6 @@ gerbers/
 
 # Prints for checking parts against footprints (kicad-cli pcb export pdf)
 prints/
+
+# KiCad 10 local history (its own git repository)
+.history/
