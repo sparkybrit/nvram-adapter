@@ -34,6 +34,7 @@ Public repo: <https://github.com/sparkybrit/nvram-adapter>. Started 2026-11-24.
 | J3 | Phoenix MKDS 1,5/2-5.08 screw terminal | A +5 V input, alongside J2.18 (either will do). Pin 1 (upper) +5 V, pin 2 (lower) GND, labelled `+5V` and `GND` on the silkscreen above and below it. Wire entry faces the left board edge. |
 | SW1 | C&K **PTS810** SMD tactile switch (KiCad `Button_Switch_SMD:SW_SPST_PTS810`), 4.2 × 3.2 mm | Manual reset: pulls U2's `/MR` to GND. Labelled `RST` on the silkscreen. Not yet bought; any switch on that footprint will do. |
 | D1, R2 | Green LED, 0603; 1 kΩ, 0603 | Power LED on +5 V (about 3 mA), labelled `PWR`. On +5 V, not VRAM, so it never draws on the cell. |
+| R3 | 1 kΩ, 0603 | Feeds the cell to J2.15 (`VBAT_EXT`) for an RTC. See [VBAT on J2.15](#vbat-on-j215). |
 | C1–C5, R1 | 0603/0805 on top, 0402 on the bottom | See [Power](#power). |
 
 Datasheets are in the private `../datasheets` repo ([GitHub](https://github.com/sparkybrit/datasheets)), each as the
@@ -55,7 +56,7 @@ nets match its interface file `module/interfaces/ROM_RAM_ADAPTER.json` except on
 | | Pins |
 |---|---|
 | J1 | 1–19 `A0`–`A18`; **20 `A19`** (the adapter's `+5V`) |
-| J2 | 1, 2 `GND`; 3–10 `D0`–`D7`; 11 `GND`; **12 `/RESET`** (the adapter's `/RAMCE`); 13 `/ROMCE`; 14 `GND`; **15 NC** (`/RAMOE`); 16 `/ROMOE`; 17 `GND`; **18 `+5V`** (`/RAMWE`); 19 `/ROMWE`; 20 `GND` |
+| J2 | 1, 2 `GND`; 3–10 `D0`–`D7`; 11 `GND`; **12 `/RESET`** (the adapter's `/RAMCE`); 13 `/ROMCE`; 14 `GND`; **15 `VBAT_EXT`** (`/RAMOE`); 16 `/ROMOE`; 17 `GND`; **18 `+5V`** (`/RAMWE`); 19 `/ROMWE`; 20 `GND` |
 
 **The pins carry what their names say.** The ROM/RAM adapter's U1 socket is drawn for an SST39SF040, which
 differs from the DS1250 on pins 3, 29 and 31, so Sparky1's fitted v1 adapter is bodged so that J1.15 carries A14,
@@ -66,7 +67,7 @@ Only the ROM strobes are used, because in Sparky1 the DS1250 sits in the adapter
 `/ROMCE` carries the boot ROM's chip select (`/ROMCS`, `0x01000000`) and `/ROMWE` carries CPU R/W. The RAM
 strobes (the ROM/RAM adapter's empty U2 socket) are unconnected on Sparky1 (its `schematic/WIRING.md` lists J2.12,
 J2.15 and J2.18 as "U2 is empty"), so this board reuses them: **J2.12 carries `/RESET`**, **J2.18 is a +5 V input**
-and **J2.15 is not connected**. Nothing on Sparky1's breadboard reaches J2.12 until a wire is added from it to the
+and **J2.15 carries the cell, through R3**. Nothing on Sparky1's breadboard reaches J2.12 until a wire is added from it to the
 68030's `/RESET`, nor J2.18 until a wire brings it +5 V.
 
 **+5 V can come from the breadboard on J2.18 or from the screw terminal J3**; they are the same net, so the board
@@ -79,6 +80,15 @@ it is, it selects the upper half; worse, with neither J2.18 nor J3 wired the boa
 which back-powers VRAM through the SRAM's input clamp and can push current towards the cell. Wire J1.20's row to
 the CPU's A19 (or to GND for the lower half) and +5 V to J2.18's row (or J3). Whether Sparky1's `/ROMCS` decode covers a full 1 MB
 is Sparky1's business: with a 512 KB window A19 just picks the half.
+
+### VBAT on J2.15
+
+**J2.15 carries the cell's voltage for an RTC's VBAT pin** (2026-12-07), through R3 (1 kΩ) from BT1+, as net
+`VBAT_EXT`; it is labelled `VBAT` on the silkscreen. It is the cell itself, not VRAM, which sits at +5 V whenever the
+board is powered and would exceed an RTC's VBAT rating (3.5 V on a DS1307). R3 is there because J2.15 sits next to
+a GND pin on a breadboard: it limits a short to about 3 mA instead of draining the cell (and the SRAM's contents),
+and limits any current an RTC pushes back into a cell that must never be charged. An RTC's backup draw of about
+1 µA drops 1 mV across it. **Never enable an RTC's trickle charger** (DS1339, DS3231 family) on this pin.
 
 ## How it works
 
@@ -123,15 +133,16 @@ Backup current is the SRAM's data-retention current plus U2's: the LLI grade's `
 max over temperature (at 25 °C much less than the max), and U2's `IBACK` under 1 µA typical, 3 µA max. A CR2032
 holds about 220 mAh, so roughly **five years at typical currents and six months at the worst-case figures**. The
 DS1250 promises ten years. If that matters, the SL grade of the LY62W10248 (3 µA typ, 10 µA max at 25 °C) is the
-part to buy; it is a drop-in. The power LED is on +5 V and costs the cell nothing.
+part to buy; it is a drop-in. The power LED is on +5 V and costs the cell nothing. An RTC on J2.15 adds its
+backup current (typically 0.5–1 µA), taking perhaps 10–20% off those figures.
 
 The cell can be changed with +5 V applied without losing data (U2 does not switch while VCC is above the threshold).
 
 ## Power
 
 - **+5V** comes in on J2.18 or J3, and reaches U2's VCC, C1, C2, R1 and R2/D1; it is routed as tracks.
-- **VRAM** (U2's OUT) is the whole of **In2.Cu**. U1's two VCC pins, CE2 and C3–C5 reach it by via. Until the
-  board is routed nothing reaches it at all, so DRC reports the plane as isolated copper.
+- **VRAM** (U2's OUT) is the whole of **In2.Cu**. U1's two VCC pins, CE2, U2's OUT and C3–C5 reach it by
+  via, each pad with its own via within about 1.5 mm.
 - **GND** is the whole of **In1.Cu**, plus fills on F.Cu and B.Cu.
 
 **Decoupling follows the SRAM board's lesson.** On `../sram-breadboard-adapter` the 100 nF capacitors sat off the
@@ -157,16 +168,39 @@ the board by the cell.
   `/VBAT`), 0.6/0.3 mm vias, 0.3 mm copper to edge.
 - **Placement**, left to right, packed courtyard to courtyard (about 0.1 mm gaps): J3 at the left edge; SW1;
   BT1 (+ on the left), its courtyard ending just short of the headers' pin 20; then, between the header rows, C2,
-  R1, U2 with C1 and C3, U1 (pin 1 bottom left, pins 1–22 facing J2), R2 and D1. The holder's body would fit
+  R1, U2 with C1 and C3, R3 (between C3 and U1, above J2.15), U1 (pin 1 bottom left, pins 1–22 facing J2), R2 and D1. The holder's body would fit
   between the header rows, so BT1 could go about 4 mm further right, but only by overlapping the headers'
   courtyards and hiding the pin 19–20 names. U1 fits between the rows with 1.7 mm to spare on each side.
 
 ### Status
 
-**The schematic is complete; the board is placed, with its planes and fills, but not routed** (50 unconnected
-items at the last DRC). With no autorouter installed, routing is to be done interactively in KiCad's PCB editor.
-U1's address and data pins are mixed on both of its sides, so expect to cross between F.Cu and B.Cu; the space
-under U1 on B.Cu is free apart from C4 and C5.
+**The board is routed** (2026-12-06), by Freerouting from scratch: 0 unconnected items and no clearance errors.
+Signals are on F.Cu and B.Cu only; In1.Cu (GND) and In2.Cu (VRAM) are unbroken planes, reached by vias. Power
+nets are 0.5 mm, necked to 0.3–0.375 mm at U1's and U2's pins. Partial hand routing from 2026-11-29 (commit
+`b569bfb`) was discarded in favour of it. R3 and its two connections were added on 2026-12-07 by Freerouting
+with the existing routing kept (it routed only the new nets), and its via moved by hand off R3's pad, now 47 vias.
+Check it by eye in KiCad before ordering.
+
+### Routing with Freerouting
+
+Freerouting 2.6.0 is at `~/Applications/freerouting-2.6.0.jar`, with OpenJDK 25 (installed 2026-12-06). What it
+took, all by script into the scratchpad, never on the project file until the result passed DRC:
+
+1. Copy the board and, in the copy, export the DSN with `pcbnew.ExportSpecctraDSN(board, path)`.
+2. Edit the DSN:
+   - delete the `(plane GND (polygon F.Cu …))` and `B.Cu` entries: the outer GND fills are pours, not planes,
+     and as planes they block those layers;
+   - set `In1.Cu` and `In2.Cu` to `(type power)`, or Freerouting routes signals through the planes;
+   - add a `Power` class (`+5V GND /VRAM /VBAT`, width 500): KiCad exports every net in `kicad_default`;
+   - empty `(wiring …)` to route from scratch (it otherwise keeps fragments of old tracks, which dangle). To add
+     a few nets to a complete routing, keep the wiring instead: Freerouting then routes only what is unrouted.
+3. Run it headless, outside VS Code's snap environment (which breaks Java's GTK loading):
+   `env -i HOME=$HOME PATH=/usr/bin:/bin java -Djava.awt.headless=true -jar ~/Applications/freerouting-2.6.0.jar
+   --gui.enabled=false -de in.dsn -do out.ses -mp 200` (about 3 minutes).
+4. `pcbnew.ImportSpecctraSES(board, 'out.ses')` on a copy of the real board (it replaces unlocked tracks and
+   vias), refill the zones, save, DRC, then copy it over the project's board. The import gives Power-net vias
+   the netclass's 0.8/0.4 mm and some others a 0.4 mm drill: set every via back to 0.6/0.3 mm in the file text.
+   Look for vias placed inside SMD pads, and move them off.
 
 ## Checks
 
@@ -177,14 +211,14 @@ kicad-cli pcb drc --schematic-parity --severity-all nvram-adapter.kicad_pcb # ex
 
 Expected DRC warnings: silkscreen clipped by the board edge at the headers (their pads sit 0.6 mm from the edge,
 as on the ROM/RAM adapter), U1's own pin-1 marker text overlapping itself, two `lib_footprint_mismatch` for J1 and
-J2 (their silkscreen outlines, and J2's pin-1 corner, were deleted on this board to make room for the pin names),
-and, until routed, `isolated_copper` for the VRAM plane. Anything else is new.
+J2 (their silkscreen outlines, and J2's pin-1 corner, were deleted on this board to make room for the pin names).
+Anything else is new.
 
 **Pin names on the silkscreen**: every header pin is named in 0.8 mm text in the 1.7 mm between the header pads and
 U1's pads, as the ROM/RAM adapter does. The strobes are shortened to `~{CE}`, `~{OE}`, `~{WE}` and `~{RST}` (J2.12)
 to fit 2.54 mm. Mock-ups for checking by eye: `kicad-cli pcb export pdf --mode-single --layers
-F.Cu,F.SilkS,Edge.Cuts --scale 2.5 -o prints/nvram-adapter-mockup.pdf nvram-adapter.kicad_pcb` (`prints/` is
-gitignored).
+F.Cu,F.SilkS,Edge.Cuts --scale 2.5 -o prints/nvram-adapter-mockup.pdf nvram-adapter.kicad_pcb`, and the same with
+`B.Cu,B.SilkS,Edge.Cuts --mirror` for the bottom (`prints/` is gitignored).
 
 **Editing the board by script**: `pcbnew`'s `BOARD.Remove()` and `FOOTPRINT.Remove()` segfault in KiCad 10.0.8's
 Python module (2026-11-25), so remove items by editing the file through `lib/kicad-tools/tools/sexp.py`, and use
@@ -192,14 +226,14 @@ Python module (2026-11-25), so remove items by editing the file through `lib/kic
 
 Before ordering:
 
-- Route, then DRC with **no** unconnected items.
+- Look over the routing in KiCad (see [Status](#status)); DRC with **no** unconnected items.
 - Re-check the BU2032SM footprint against MPD's drawing and a real holder (pads 3.20 × 4.20 mm at 29.30 mm
   centres, + on the left). It was drawn from the drawing only.
 - Check the headers' position against a fitted ROM/RAM adapter or its `.kicad_pcb`.
 - Recompare J1/J2 with `ROM_RAM_ADAPTER.json`: load the board with KiCad's `pcbnew` Python module (system
   `python3`), and for each connector in the JSON check each pad's net name (less the leading `/`) against it.
   Expect exactly four differences, the deliberate ones: J1.20 `A19` for `+5V`, J2.12 `~{RESET}` for `~{RAMCE}`,
-  J2.15 unconnected and J2.18 `+5V` for `~{RAMWE}`.
+  J2.15 `VBAT_EXT` for `~{RAMOE}` and J2.18 `+5V` for `~{RAMWE}`.
 - Settle the bus `/RESET` pull-up against U2's 1.6 mA sink (see [Reset](#how-it-works)).
 
 ## Files
@@ -217,12 +251,13 @@ project; the KiCad files are the source.
 
 ## To Do
 
-- **Route the board** (see [Status](#status)).
+- **Review the routing** by eye in KiCad (see [Status](#status)).
 - **Add a `module/` interface**, as the sister boards have (`module/modules.toml`, `make -C module`), so
   Sparky1's schematic can use this board's own symbol. Its pins would be `ROM_RAM_ADAPTER`'s, with J1.20 `A19`,
-  J2.12 `/RESET`, J2.15 NC and J2.18 `+5V`.
+  J2.12 `/RESET`, J2.15 `VBAT_EXT` and J2.18 `+5V`.
 - **Decide the SRAM grade** (LLI as stocked, or SL for longer battery life), see [Battery life](#battery-life).
-- **Bring-up on the bench**: with +5 V on J3, D1 lights, VRAM ≈ +5 V (at C3) and `/RESET` high (J2.12); remove
+- **Bring-up on the bench**: with +5 V on J3, D1 lights, VRAM ≈ +5 V (at C3), `/RESET` high (J2.12) and
+  J2.15 at the cell's voltage; remove
   +5 V and check VRAM follows VBAT and `/CE_RAM` follows VRAM (at U2 pins 6 and 8); program an image with
   `nvram_write`, power-cycle, and `nvram_read` it back. Press SW1: `/RESET` low for 150–280 ms after release,
   `/CE_RAM` high meanwhile.
