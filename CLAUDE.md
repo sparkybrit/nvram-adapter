@@ -166,32 +166,38 @@ the board by the cell.
 - **Four layers:** F.Cu signals + GND fill, In1.Cu GND plane, In2.Cu VRAM plane, B.Cu signals + GND fill.
 - **Rules:** 0.2 mm tracks and 0.15 mm clearance by default (0.5 mm for the Power netclass: `+5V`, `GND`, `/VRAM`,
   `/VBAT`), 0.6/0.3 mm vias, 0.3 mm copper to edge.
-- **Placement**, left to right, packed courtyard to courtyard (about 0.1 mm gaps): J3 at the left edge; SW1;
-  BT1 (+ on the left), its courtyard ending just short of the headers' pin 20; then, between the header rows, C2,
-  R1, U2 with C1 and C3, R3 (between C3 and U1, above J2.15), U1 (pin 1 bottom left, pins 1–22 facing J2), R2 and D1. The holder's body would fit
-  between the header rows, so BT1 could go about 4 mm further right, but only by overlapping the headers'
-  courtyards and hiding the pin 19–20 names. U1 fits between the rows with 1.7 mm to spare on each side.
+- **Placement**, left to right, packed courtyard to courtyard (about 0.1 mm gaps): J3 at the left edge; BT1
+  (+ on the left, at (99.70, 58.407)); SW1 at BT1's right-hand end (118.04, 58.42), its courtyard ending just
+  short of the headers' pin 20, which puts the reset button nearer the middle of the board and close to U2
+  (moved there on 2026-12-07; SW1 used to sit between J3 and BT1); then, between the header rows, C2, R1, U2
+  with C1 and C3, R3 (between C3 and U1, above J2.15), U1 (pin 1 bottom left, pins 1–22 facing J2), R2 and D1.
+  U1 fits between the rows with 1.7 mm to spare on each side.
+- **Silkscreen title**: `NVRAM adapter  rev A` and the repo URL (on two lines) are on the top, at the right-hand
+  end above and below R2/D1, the only free space there; the bottom silkscreen is blank.
 
 ### Status
 
-**The board is routed** (2026-12-06), by Freerouting from scratch: 0 unconnected items and no clearance errors.
+**The board is routed** (re-routed 2026-12-07 after moving BT1 and SW1), by Freerouting from scratch: 0
+unconnected items and no clearance errors, 50 vias, none in a pad.
 Signals are on F.Cu and B.Cu only; In1.Cu (GND) and In2.Cu (VRAM) are unbroken planes, reached by vias. Power
 nets are 0.5 mm, necked to 0.3–0.375 mm at U1's and U2's pins. Partial hand routing from 2026-11-29 (commit
-`b569bfb`) was discarded in favour of it. R3 and its two connections were added on 2026-12-07 by Freerouting
-with the existing routing kept (it routed only the new nets), and its via moved by hand off R3's pad, now 47 vias.
-Check it by eye in KiCad before ordering.
+`b569bfb`) was discarded in favour of it. Check it by eye in KiCad before ordering.
 
 ### Routing with Freerouting
 
 Freerouting 2.6.0 is at `~/Applications/freerouting-2.6.0.jar`, with OpenJDK 25 (installed 2026-12-06). What it
 took, all by script into the scratchpad, never on the project file until the result passed DRC:
 
-1. Copy the board and, in the copy, export the DSN with `pcbnew.ExportSpecctraDSN(board, path)`.
+1. Copy the board **and the `.kicad_pro` beside it, under the same name**, and in the copy export the DSN with
+   `pcbnew.ExportSpecctraDSN(board, path)`. Without the project file pcbnew uses default rules (0.2 mm
+   clearance, no Power class), and `board.Save()` writes a default `.kicad_pro` that then fails DRC with false
+   clearance errors: copy the real one back over it before running DRC.
 2. Edit the DSN:
    - delete the `(plane GND (polygon F.Cu …))` and `B.Cu` entries: the outer GND fills are pours, not planes,
      and as planes they block those layers;
    - set `In1.Cu` and `In2.Cu` to `(type power)`, or Freerouting routes signals through the planes;
-   - add a `Power` class (`+5V GND /VRAM /VBAT`, width 500): KiCad exports every net in `kicad_default`;
+   - check there is a `Power` class (`+5V GND /VRAM /VBAT`, width 500); it is exported only when the project
+     file was found;
    - empty `(wiring …)` to route from scratch (it otherwise keeps fragments of old tracks, which dangle). To add
      a few nets to a complete routing, keep the wiring instead: Freerouting then routes only what is unrouted.
 3. Run it headless, outside VS Code's snap environment (which breaks Java's GTK loading):
@@ -214,7 +220,15 @@ as on the ROM/RAM adapter), U1's own pin-1 marker text overlapping itself, two `
 J2 (their silkscreen outlines, and J2's pin-1 corner, were deleted on this board to make room for the pin names).
 Anything else is new.
 
-**Pin names on the silkscreen**: every header pin is named in 0.8 mm text in the 1.7 mm between the header pads and
+**Silkscreen text** (2026-12-09) is KiCad's stroke font, as on `../sram-breadboard-adapter`, with every stroke
+**at least 0.15 mm**: JLCPCB, PCBWay and OSH Park quote 0.15 mm minimum line width and 0.8 mm minimum height
+(`../atf1504as-breadboard-adapter`'s notes), and thinner text may be thinned or dropped. Part references are
+1.0 mm with 0.15 mm strokes, as on the SRAM board; the title and URL are 0.8 mm bold (0.16 mm), close to the SRAM
+board's 0.762 mm bold title block. The pin names stay 0.8 mm: the SRAM board's 1.524 mm only fits on 2.54 mm
+pitch running vertically, and a mix of vertical 1.524 mm and horizontal 0.8 mm names was tried on 2026-12-09 and
+rejected as a mess.
+
+**Pin names on the silkscreen**: every header pin is named in 0.8 mm text (0.15 mm strokes) in the 1.7 mm between the header pads and
 U1's pads, as the ROM/RAM adapter does. The strobes are shortened to `~{CE}`, `~{OE}`, `~{WE}` and `~{RST}` (J2.12)
 to fit 2.54 mm. Mock-ups for checking by eye: `kicad-cli pcb export pdf --mode-single --layers
 F.Cu,F.SilkS,Edge.Cuts --scale 2.5 -o prints/nvram-adapter-mockup.pdf nvram-adapter.kicad_pcb`, and the same with
