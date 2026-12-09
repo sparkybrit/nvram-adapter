@@ -32,7 +32,7 @@ Public repo: <https://github.com/sparkybrit/nvram-adapter>. Started 2026-11-24.
 | BT1 | MPD **BU2032SM-BT-GTR** SMD CR2032 holder | Bought from DigiKey, November 2026. KiCad has no footprint for it, so `lib/nvram-adapter.pretty` has one drawn from MPD's drawing (rev G). |
 | J1, J2 | 1×20 2.54 mm headers | The ROM/RAM adapter's interface, with four pins changed. See below. |
 | J3 | Phoenix MKDS 1,5/2-5.08 screw terminal | A +5 V input, alongside J2.18 (either will do). Pin 1 (upper) +5 V, pin 2 (lower) GND, labelled `+5V` and `GND` on the silkscreen above and below it. Wire entry faces the left board edge. |
-| SW1 | C&K **PTS810** SMD tactile switch (KiCad `Button_Switch_SMD:SW_SPST_PTS810`), 4.2 × 3.2 mm | Manual reset: pulls U2's `/MR` to GND. Labelled `RST` on the silkscreen. Not yet bought; any switch on that footprint will do. |
+| SW1 | C&K **PTS810** SMD tactile switch (KiCad `Button_Switch_SMD:SW_SPST_PTS810`), 4.2 × 3.2 mm | Manual reset: pulls U2's `/MR` to GND. Labelled `RST` on the silkscreen. In stock: a PTS810-style switch, checked against the footprint on 2026-12-09 (2.15 mm leg pitch; the legs along each long side are joined, as the footprint numbers them). |
 | D1, R2 | Green LED, 0603; 1 kΩ, 0603 | Power LED on +5 V (about 3 mA), labelled `PWR`. On +5 V, not VRAM, so it never draws on the cell. |
 | R3 | 1 kΩ, 0603 | Feeds the cell to J2.15 (`VBAT_EXT`) for an RTC. See [VBAT on J2.15](#vbat-on-j215). |
 | C1–C5, R1 | 0603/0805 on top, 0402 on the bottom | See [Power](#power). |
@@ -181,7 +181,7 @@ the board by the cell.
 unconnected items and no clearance errors, 50 vias, none in a pad.
 Signals are on F.Cu and B.Cu only; In1.Cu (GND) and In2.Cu (VRAM) are unbroken planes, reached by vias. Power
 nets are 0.5 mm, necked to 0.3–0.375 mm at U1's and U2's pins. Partial hand routing from 2026-11-29 (commit
-`b569bfb`) was discarded in favour of it. Check it by eye in KiCad before ordering.
+`b569bfb`) was discarded in favour of it. Reviewed by eye in KiCad on 2026-12-09; two jogs in A0 (at J1.1 and U1 pin 5) were straightened by hand.
 
 ### Routing with Freerouting
 
@@ -240,14 +240,16 @@ Python module (2026-11-25), so remove items by editing the file through `lib/kic
 
 Before ordering:
 
-- Look over the routing in KiCad (see [Status](#status)); DRC with **no** unconnected items.
-- Re-check the BU2032SM footprint against MPD's drawing and a real holder (pads 3.20 × 4.20 mm at 29.30 mm
-  centres, + on the left). It was drawn from the drawing only.
-- Check the headers' position against a fitted ROM/RAM adapter or its `.kicad_pcb`.
+- ~~Look over the routing in KiCad~~: done 2026-12-09 (see [Status](#status)); DRC with **no** unconnected items.
+- ~~Re-check the BU2032SM footprint against MPD's drawing and a real holder~~: done 2026-12-09. The pads match the
+  drawing (3.20 × 4.20 mm at 29.30 mm centres), and a real holder laid on a 1:1 print sits with both tabs on their
+  pads, + on the left and its spring finger over the rule area.
+- Check the headers' position against a fitted ROM/RAM adapter or its `.kicad_pcb`: done 2026-12-09 against
+  `../rom-ram-breadboard-adapter/flash-breadboard-adaptor.kicad_pcb`, all 40 pads at identical positions.
 - Recompare J1/J2 with `ROM_RAM_ADAPTER.json`: load the board with KiCad's `pcbnew` Python module (system
   `python3`), and for each connector in the JSON check each pad's net name (less the leading `/`) against it.
   Expect exactly four differences, the deliberate ones: J1.20 `A19` for `+5V`, J2.12 `~{RESET}` for `~{RAMCE}`,
-  J2.15 `VBAT_EXT` for `~{RAMOE}` and J2.18 `+5V` for `~{RAMWE}`.
+  J2.15 `VBAT_EXT` for `~{RAMOE}` and J2.18 `+5V` for `~{RAMWE}`. Done 2026-12-09: exactly those four.
 - Settle the bus `/RESET` pull-up against U2's 1.6 mA sink (see [Reset](#how-it-works)).
 
 ## Files
@@ -265,7 +267,6 @@ project; the KiCad files are the source.
 
 ## To Do
 
-- **Review the routing** by eye in KiCad (see [Status](#status)).
 - **Add a `module/` interface**, as the sister boards have (`module/modules.toml`, `make -C module`), so
   Sparky1's schematic can use this board's own symbol. Its pins would be `ROM_RAM_ADAPTER`'s, with J1.20 `A19`,
   J2.12 `/RESET`, J2.15 `VBAT_EXT` and J2.18 `+5V`.
