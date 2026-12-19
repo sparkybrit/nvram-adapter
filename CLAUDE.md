@@ -278,3 +278,19 @@ project; the KiCad files are the source.
   `/CE_RAM` high meanwhile.
 - **Rewire Sparky1's breadboard at J1.20** (+5 V today) before fitting, see [The interface](#the-interface-the-rom-ram-adapters-pins-with-four-changes).
 - **Update Sparky1's notes** once fitted: its Hardware table and Programming the NVRAM section name the DS1250AB.
+
+## Things to do for the next revision
+
+Rev A is built (December 2026). These are for rev B:
+
+1. **Show R3's reference on the silkscreen.** On rev A it is hidden, so the resistor beside U1 pin 1 (by the
+   `VBAT` pin name) is unmarked. **Already done in the KiCad files** (`296b49c`, 2026-12-17): the label sits above
+   R3, horizontal, 1.0 mm with 0.15 mm strokes, and DRC is unchanged.
+2. **Buffer `/RESET` so it can drive a real bus, or remove SW1.** U2's open-drain `/RESET` has V<sub>OL</sub>
+   specified only up to 1.6 mA (a pull-up of 3.3 kΩ or more to 5 V), and Sparky1's breadboard and a motherboard
+   both pull `/RESET` harder than that (Sparky1: 1 kΩ plus the MCP130's internal 5 kΩ, about 6 mA). See
+   [Reset](#how-it-works). Either:
+   - **add an open-drain buffer** between U2's `/RESET` and J2.12, e.g. a 74LVC1G07 (SOT-23-5 or SC-70) on +5 V,
+     with R1 kept as the pull-up on its input; it sinks 24 mA, so any bus pull-up will do; or
+   - **remove SW1** (and J2.12's `/RESET`), since without the buffer the button can't usefully reset anything off
+     the board: on its own it only write-protects the SRAM while held.
