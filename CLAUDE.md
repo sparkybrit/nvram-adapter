@@ -267,9 +267,6 @@ project; the KiCad files are the source.
 
 ## To Do
 
-- **Add a `module/` interface**, as the sister boards have (`module/modules.toml`, `make -C module`), so
-  Sparky1's schematic can use this board's own symbol. Its pins would be `ROM_RAM_ADAPTER`'s, with J1.20 `A19`,
-  J2.12 `/RESET`, J2.15 `VBAT_EXT` and J2.18 `+5V`.
 - **Decide the SRAM grade** (LLI as stocked, or SL for longer battery life), see [Battery life](#battery-life).
 - **Bring-up on the bench**: with +5 V on J3, D1 lights, VRAM ≈ +5 V (at C3), `/RESET` high (J2.12) and
   J2.15 at the cell's voltage; remove
@@ -294,3 +291,11 @@ Rev A is built (December 2026). These are for rev B:
      with R1 kept as the pull-up on its input; it sinks 24 mA, so any bus pull-up will do; or
    - **remove SW1** (and J2.12's `/RESET`), since without the buffer the button can't usefully reset anything off
      the board: on its own it only write-protects the SRAM while held.
+3. **Add a `module/` directory defining the board's symbol, `NVRAM_ADAPTER`**, as the other adapters Sparky1 uses
+   have (`../rom-ram-breadboard-adapter/module/`, `../sram-breadboard-adapter/module/`): a `modules.toml` with an
+   `[NVRAM_ADAPTER]` entry (connectors J1 and J2, laid out like `ROM_RAM_ADAPTER`: J2 on the left and J1 on the
+   right, pin 1 at the bottom) and a `Makefile`, from which `make -C module` generates
+   `module/nvram-adapter.kicad_sym` and `module/interfaces/NVRAM_ADAPTER.json` from this schematic through
+   `lib/kicad-tools`; `make -C module check` then fails if they drift. Its pins are `ROM_RAM_ADAPTER`'s except
+   J1.20 `A19`, J2.12 `/RESET`, J2.15 `VBAT_EXT` and J2.18 `+5V`. Sparky1's schematic can then use this board's own
+   symbol in place of the ROM/RAM adapter's.
