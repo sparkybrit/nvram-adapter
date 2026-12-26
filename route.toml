@@ -1,0 +1,4 @@
+# For kicad-tools/tools/route.py (Freerouting on a copy, installed only if pcb_check passes).
+plane_layers = ["In1.Cu", "In2.Cu"]   # GND and /VRAM: whole planes, no signals through them
+via = [0.6, 0.3]                       # every via; the import gives Power-net vias 0.8/0.4
+passes = 200

@@ -187,38 +187,61 @@ nets are 0.5 mm, necked to 0.3–0.375 mm at U1's and U2's pins. Partial hand ro
 
 ### Routing with Freerouting
 
-Freerouting 2.6.0 is at `~/Applications/freerouting-2.6.0.jar`, with OpenJDK 25 (installed 2026-12-06). What it
-took, all by script into the scratchpad, never on the project file until the result passed DRC:
+**Use `kicad-tools/tools/route.py`** (since 2026-12-26; `lib/kicad-tools` once the submodule is moved up to a
+commit that has it, `../kicad-tools` until then). It does the whole round trip on a copy and replaces the
+project's board only if `pcb_check.py` passes (below):
 
-1. Copy the board **and the `.kicad_pro` beside it, under the same name**, and in the copy export the DSN with
-   `pcbnew.ExportSpecctraDSN(board, path)`. Without the project file pcbnew uses default rules (0.2 mm
-   clearance, no Power class), and `board.Save()` writes a default `.kicad_pro` that then fails DRC with false
-   clearance errors: copy the real one back over it before running DRC.
-2. Edit the DSN:
-   - delete the `(plane GND (polygon F.Cu …))` and `B.Cu` entries: the outer GND fills are pours, not planes,
+```sh
+uv run --no-project python -I ../kicad-tools/tools/route.py -C . --from-scratch            # route, check, leave the project alone
+uv run --no-project python -I ../kicad-tools/tools/route.py -C . --ses WORK/out.ses --install   # install that result
+```
+
+Without `--from-scratch` it keeps the tracks there are and routes only what is unrouted. `route.toml` holds this
+board's settings: `In1.Cu` and `In2.Cu` are planes, every via 0.6/0.3 mm. A from-scratch run takes under a
+minute, and **its result is not always clean**: on 2026-12-26 three such runs each left two `starved_thermal`
+errors at J2's GND pins (11 and 17), and the tool refused to install them. Look the result over in KiCad as well;
+the check does not judge how the routing looks.
+
+Freerouting 2.6.0 is at `~/Applications/freerouting-2.6.0.jar`, with OpenJDK 25 (installed 2026-12-06). What the
+tool does, and why, from doing it by hand in December:
+
+1. It copies the whole project, so the `.kicad_pro` is beside the board under the same name, and exports the DSN
+   with `pcbnew.ExportSpecctraDSN`. Without the project file pcbnew uses default rules (0.2 mm clearance, no
+   Power class), and saving a board writes a default `.kicad_pro` that then fails DRC with false clearance
+   errors: the tool puts the real one back after every pcbnew step.
+2. It edits the DSN:
+   - deletes the `(plane GND (polygon F.Cu …))` and `B.Cu` entries: the outer GND fills are pours, not planes,
      and as planes they block those layers;
-   - set `In1.Cu` and `In2.Cu` to `(type power)`, or Freerouting routes signals through the planes;
-   - check there is a `Power` class (`+5V GND /VRAM /VBAT`, width 500); it is exported only when the project
-     file was found;
-   - empty `(wiring …)` to route from scratch (it otherwise keeps fragments of old tracks, which dangle). To add
-     a few nets to a complete routing, keep the wiring instead: Freerouting then routes only what is unrouted.
-3. Run it headless, outside VS Code's snap environment (which breaks Java's GTK loading):
-   `env -i HOME=$HOME PATH=/usr/bin:/bin java -Djava.awt.headless=true -jar ~/Applications/freerouting-2.6.0.jar
-   --gui.enabled=false -de in.dsn -do out.ses -mp 200` (about 3 minutes).
-4. `pcbnew.ImportSpecctraSES(board, 'out.ses')` on a copy of the real board (it replaces unlocked tracks and
-   vias), refill the zones, save, DRC, then copy it over the project's board. The import gives Power-net vias
-   the netclass's 0.8/0.4 mm and some others a 0.4 mm drill: set every via back to 0.6/0.3 mm in the file text.
-   Look for vias placed inside SMD pads, and move them off.
+   - sets `In1.Cu` and `In2.Cu` to `(type power)`, or Freerouting routes signals through the planes;
+   - checks there is a `Power` class (`+5V GND /VRAM /VBAT`, width 500);
+   - with `--from-scratch`, empties `(wiring …)` (it otherwise keeps fragments of old tracks, which dangle).
+3. It runs Freerouting headless, outside VS Code's snap environment (which breaks Java's GTK loading), with its
+   analytics switched off.
+4. It imports the session with `pcbnew.ImportSpecctraSES` (which replaces unlocked tracks and vias) and sets
+   every via back to 0.6/0.3 mm: the import gives Power-net vias the netclass's 0.8/0.4 mm and leaves the others'
+   drill unset.
+5. `pcb_check.py` refills the zones, runs ERC and DRC, and looks for vias on SMD pads.
 
 ## Checks
 
 ```sh
-kicad-cli sch erc nvram-adapter.kicad_sch                                  # expect 0 errors, 0 warnings
-kicad-cli pcb drc --schematic-parity --severity-all nvram-adapter.kicad_pcb # expect 0 parity issues
+uv run --no-project python -I ../kicad-tools/tools/pcb_check.py -C .     # exit 0 pass, 1 fail, 2 could not run
 ```
 
-Expected DRC warnings: silkscreen clipped by the board edge at the headers (their pads sit 0.6 mm from the edge,
-as on the ROM/RAM adapter), U1's own pin-1 marker text overlapping itself, two `lib_footprint_mismatch` for J1 and
+`pcb_check.py` copies the project and, on the copy, runs ERC and then DRC with the zones refilled, schematic
+parity and every severity, and compares what it finds with **`pcb-baseline.json`**, the six warnings below
+(approved by Graeme, 2026-12-26). Anything else fails it: a new violation, an unconnected item, a parity issue,
+a via on an SMD pad, or a track stored on a net other than the one its copper is on. It never writes to the
+project. The commands underneath, for a look by hand (they exit 0 whatever they find unless given
+`--exit-code-violations`):
+
+```sh
+kicad-cli sch erc nvram-adapter.kicad_sch
+kicad-cli pcb drc --schematic-parity --severity-all --refill-zones nvram-adapter.kicad_pcb
+```
+
+Expected DRC warnings: silkscreen clipped by the board edge at J1's and J2's references (the headers' pads sit 0.6 mm from the edge,
+as on the ROM/RAM adapter) and at J3's outline, U1's own pin-1 marker text overlapping itself, two `lib_footprint_mismatch` for J1 and
 J2 (their silkscreen outlines, and J2's pin-1 corner, were deleted on this board to make room for the pin names).
 Anything else is new.
 
