@@ -187,13 +187,12 @@ nets are 0.5 mm, necked to 0.3–0.375 mm at U1's and U2's pins. Partial hand ro
 
 ### Routing with Freerouting
 
-**Use `kicad-tools/tools/route.py`** (since 2026-12-26; `lib/kicad-tools` once the submodule is moved up to a
-commit that has it, `../kicad-tools` until then). It does the whole round trip on a copy and replaces the
+**Use `lib/kicad-tools/tools/route.py`** (since 2026-12-26). It does the whole round trip on a copy and replaces the
 project's board only if `pcb_check.py` passes (below):
 
 ```sh
-uv run --no-project python -I ../kicad-tools/tools/route.py -C . --from-scratch            # route, check, leave the project alone
-uv run --no-project python -I ../kicad-tools/tools/route.py -C . --ses WORK/out.ses --install   # install that result
+uv run --no-project python -I lib/kicad-tools/tools/route.py -C . --from-scratch            # route, check, leave the project alone
+uv run --no-project python -I lib/kicad-tools/tools/route.py -C . --ses WORK/out.ses --install   # install that result
 ```
 
 Without `--from-scratch` it keeps the tracks there are and routes only what is unrouted. `route.toml` holds this
@@ -225,7 +224,7 @@ tool does, and why, from doing it by hand in December:
 ## Checks
 
 ```sh
-uv run --no-project python -I ../kicad-tools/tools/pcb_check.py -C .     # exit 0 pass, 1 fail, 2 could not run
+uv run --no-project python -I lib/kicad-tools/tools/pcb_check.py -C .     # exit 0 pass, 1 fail, 2 could not run
 ```
 
 `pcb_check.py` copies the project and, on the copy, runs ERC and then DRC with the zones refilled, schematic
